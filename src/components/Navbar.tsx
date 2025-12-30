@@ -1,84 +1,65 @@
 import Link from 'next/link'
-import { createClient } from '@/lib/supabase/server'
-import { signOut } from '@/app/actions'
+import { createClient } from '@/utils/supabase/server'
+import { Plus } from 'lucide-react'
+import { UserMenu } from './UserMenu'
 
 export async function Navbar() {
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
 
     return (
-        <nav className="fixed top-0 left-0 right-0 z-50 glass">
+        <nav className="fixed top-0 left-0 right-0 z-50 border-b border-zinc-800 bg-black/50 backdrop-blur-xl">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="flex items-center justify-between h-16">
-                    <Link href="/" className="flex items-center gap-2">
-                        <span className="text-xl font-bold gradient-text">Fal-Build Weekly</span>
-                    </Link>
+                    <div className="flex items-center gap-8">
+                        <Link href="/" className="flex items-center gap-2 group">
+                            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center group-hover:scale-105 transition-transform shadow-lg shadow-indigo-500/20">
+                                <span className="text-white font-black text-xs">FA</span>
+                            </div>
+                            <span className="text-sm tracking-tight text-white uppercase">
+                                <span className="font-black">FAL</span><span className="font-light text-zinc-400">anca</span>
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-[8px] font-black text-zinc-500 uppercase tracking-tighter">
+                                Beta
+                            </span>
+                        </Link>
+
+                        <div className="flex items-center gap-4 sm:gap-8">
+                            <Link href="/" className="group flex flex-col items-center gap-1">
+                                <span className="text-[10px] sm:text-xs font-bold text-white uppercase tracking-widest sm:group-hover:text-white transition-colors">
+                                    <span className="hidden sm:inline">Explore</span>
+                                    <span className="sm:hidden text-lg">🖼️</span>
+                                </span>
+                                <div className="h-0.5 w-0 sm:group-hover:w-full bg-white transition-all duration-300" />
+                            </Link>
+                            <Link href="/leaderboard" className="group flex flex-col items-center gap-1">
+                                <span className="text-[10px] sm:text-xs font-bold text-zinc-400 uppercase tracking-widest group-hover:text-white transition-colors">
+                                    <span className="hidden sm:inline">Top Vibes</span>
+                                    <span className="sm:hidden text-lg">🏆</span>
+                                </span>
+                                <div className="h-0.5 w-0 group-hover:w-full bg-white transition-all duration-300" />
+                            </Link>
+                        </div>
+                    </div>
 
                     <div className="flex items-center gap-4">
                         {user ? (
                             <>
                                 <Link
-                                    href="/leaderboard"
-                                    className="px-4 py-2 rounded-lg font-medium text-sm text-muted hover:text-foreground transition-colors hidden sm:block"
-                                >
-                                    Leaderboard
-                                </Link>
-                                <Link
                                     href="/submit"
-                                    className="btn-primary px-5 py-2 rounded-lg font-medium text-white text-sm"
+                                    className="flex items-center gap-1.5 bg-white text-black px-3 py-1.5 rounded-md text-xs font-bold hover:bg-zinc-200 transition-colors uppercase tracking-tighter"
                                 >
-                                    Submit Project
+                                    <Plus size={14} strokeWidth={3} />
+                                    Submit
                                 </Link>
-                                <div className="relative group">
-                                    <button className="flex items-center gap-2">
-                                        {user.user_metadata?.avatar_url ? (
-                                            <img
-                                                src={user.user_metadata.avatar_url}
-                                                alt="Avatar"
-                                                className="w-9 h-9 rounded-full ring-2 ring-white/10"
-                                            />
-                                        ) : (
-                                            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-white font-medium text-sm">
-                                                {user.email?.charAt(0).toUpperCase()}
-                                            </div>
-                                        )}
-                                    </button>
-                                    <div className="absolute right-0 top-full mt-2 w-48 py-2 bg-card border border-border rounded-xl shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200">
-                                        <div className="px-4 py-2 border-b border-border">
-                                            <p className="text-sm font-medium text-foreground truncate">
-                                                {user.user_metadata?.full_name || user.email}
-                                            </p>
-                                            <p className="text-xs text-muted truncate">{user.email}</p>
-                                        </div>
-                                        <Link
-                                            href="/profile"
-                                            className="block px-4 py-2 text-sm text-foreground hover:bg-white/5 transition-colors"
-                                        >
-                                            My Profile
-                                        </Link>
-                                        <Link
-                                            href="/leaderboard"
-                                            className="block px-4 py-2 text-sm text-foreground hover:bg-white/5 transition-colors sm:hidden"
-                                        >
-                                            Leaderboard
-                                        </Link>
-                                        <form action={signOut}>
-                                            <button
-                                                type="submit"
-                                                className="w-full text-left px-4 py-2 text-sm text-red-400 hover:bg-white/5 transition-colors"
-                                            >
-                                                Sign out
-                                            </button>
-                                        </form>
-                                    </div>
-                                </div>
+                                <UserMenu user={user as any} />
                             </>
                         ) : (
                             <Link
                                 href="/login"
-                                className="px-5 py-2 rounded-lg font-medium text-sm bg-white/10 hover:bg-white/20 transition-colors"
+                                className="bg-white text-black px-4 py-1.5 rounded-md text-xs font-bold hover:bg-zinc-200 transition-all uppercase tracking-widest"
                             >
-                                Sign in
+                                Sign In
                             </Link>
                         )}
                     </div>

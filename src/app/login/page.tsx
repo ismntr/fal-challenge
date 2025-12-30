@@ -1,45 +1,50 @@
 'use client'
 
-import { createClient } from '@/lib/supabase/client'
-import { useSearchParams } from 'next/navigation'
-import { Suspense } from 'react'
+import { createClient } from '@/utils/supabase/client'
+import { Trophy, Github } from 'lucide-react'
+import { Toaster, toast } from 'sonner'
 
-function LoginContent() {
-    const searchParams = useSearchParams()
-    const error = searchParams.get('error')
+export default function LoginPage() {
     const supabase = createClient()
 
-    const signInWithProvider = async (provider: 'google' | 'github') => {
-        await supabase.auth.signInWithOAuth({
+    const handleLogin = async (provider: 'github' | 'google') => {
+        const { error } = await supabase.auth.signInWithOAuth({
             provider,
             options: {
                 redirectTo: `${window.location.origin}/auth/callback`,
             },
         })
+
+        if (error) {
+            toast.error(error.message)
+        }
     }
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-background">
-            <div className="w-full max-w-md p-8">
-                <div className="text-center mb-10">
-                    <h1 className="text-4xl font-bold bg-gradient-to-r from-purple-400 via-pink-500 to-orange-400 bg-clip-text text-transparent mb-3">
-                        Fal-Build Weekly
-                    </h1>
-                    <p className="text-zinc-400 text-lg">
-                        Join the AI builders community
-                    </p>
+        <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center p-4">
+            <Toaster position="bottom-right" theme="dark" />
+
+            <div className="w-full max-w-sm">
+                <div className="flex flex-col items-center mb-8">
+                    <div className="w-12 h-12 rounded-2xl bg-white flex items-center justify-center mb-4 shadow-2xl shadow-white/10">
+                        <Trophy size={24} className="text-black fill-current" />
+                    </div>
+                    <h1 className="text-2xl font-bold tracking-tight">Welcome to FALanca</h1>
+                    <p className="text-zinc-500 text-sm mt-1">Sign in to vote and submit projects</p>
                 </div>
 
-                {error && (
-                    <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-sm text-center">
-                        Authentication failed. Please try again.
-                    </div>
-                )}
-
-                <div className="space-y-4">
+                <div className="space-y-3">
                     <button
-                        onClick={() => signInWithProvider('google')}
-                        className="w-full flex items-center justify-center gap-3 px-6 py-4 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-white font-medium transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
+                        onClick={() => handleLogin('github')}
+                        className="w-full flex items-center justify-center gap-3 bg-zinc-900 border border-zinc-800 py-3 rounded-xl font-medium hover:bg-zinc-800 transition-colors"
+                    >
+                        <Github size={20} />
+                        Continue with GitHub
+                    </button>
+
+                    <button
+                        onClick={() => handleLogin('google')}
+                        className="w-full flex items-center justify-center gap-3 bg-white text-black py-3 rounded-xl font-bold hover:bg-zinc-200 transition-colors shadow-2xl shadow-white/5"
                     >
                         <svg className="w-5 h-5" viewBox="0 0 24 24">
                             <path
@@ -52,7 +57,7 @@ function LoginContent() {
                             />
                             <path
                                 fill="currentColor"
-                                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+                                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"
                             />
                             <path
                                 fill="currentColor"
@@ -61,38 +66,12 @@ function LoginContent() {
                         </svg>
                         Continue with Google
                     </button>
-
-                    <button
-                        onClick={() => signInWithProvider('github')}
-                        className="w-full flex items-center justify-center gap-3 px-6 py-4 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-white font-medium transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
-                    >
-                        <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                            <path
-                                fillRule="evenodd"
-                                clipRule="evenodd"
-                                d="M12 2C6.477 2 2 6.477 2 12c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.87 1.52 2.34 1.07 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.92 0-1.11.38-2 1.03-2.71-.1-.25-.45-1.29.1-2.64 0 0 .84-.27 2.75 1.02.79-.22 1.65-.33 2.5-.33.85 0 1.71.11 2.5.33 1.91-1.29 2.75-1.02 2.75-1.02.55 1.35.2 2.39.1 2.64.65.71 1.03 1.6 1.03 2.71 0 3.82-2.34 4.66-4.57 4.91.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0012 2z"
-                            />
-                        </svg>
-                        Continue with GitHub
-                    </button>
                 </div>
 
-                <p className="mt-8 text-center text-sm text-zinc-500">
-                    By signing in, you agree to showcase your amazing AI projects.
+                <p className="mt-8 text-center text-xs text-zinc-600 px-8 leading-relaxed">
+                    By continuing, you agree to our terms and conditions.
                 </p>
             </div>
         </div>
-    )
-}
-
-export default function LoginPage() {
-    return (
-        <Suspense fallback={
-            <div className="min-h-screen flex items-center justify-center bg-background">
-                <div className="animate-pulse text-zinc-400">Loading...</div>
-            </div>
-        }>
-            <LoginContent />
-        </Suspense>
     )
 }

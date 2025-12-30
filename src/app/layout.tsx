@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Navbar } from "@/components/Navbar";
-import { ToastProvider } from "@/components/ToastProvider";
+import { Footer } from "@/components/Footer";
+import { Toaster } from "sonner";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -15,8 +16,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Fal-Build Weekly | AI Projects Competition",
-  description: "Showcase your AI projects and vote for the best. Join the Fal-Build Weekly competition and compete with other AI builders.",
+  title: "FALanca | Vibe Coding Community",
+  description: "A community platform for developers to share AI-built projects, get feedback, and showcase their tech stack. Build with vibes, ship with style.",
 };
 
 export default function RootLayout({
@@ -28,13 +29,14 @@ export default function RootLayout({
     <html lang="en" className="dark" suppressHydrationWarning>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        suppressHydrationWarning
       >
-        <ToastProvider>
-          <Navbar />
-          <main className="pt-16">
-            {children}
-          </main>
-        </ToastProvider>
+        <Navbar />
+        <div className="flex-1">
+          {children}
+        </div>
+        <Footer />
+        <Toaster position="bottom-right" theme="dark" />
       </body>
     </html>
   );

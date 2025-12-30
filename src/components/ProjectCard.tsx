@@ -1,182 +1,256 @@
 'use client'
 
-import { useState } from 'react'
-import { motion } from 'framer-motion'
-import { voteForProject } from '@/app/actions'
-import { type Project, CATEGORIES } from '@/lib/types'
-import { useToast } from '@/components/ToastProvider'
+import { useState, useOptimistic, startTransition } from 'react'
+import { useRouter } from 'next/navigation'
+import { motion, AnimatePresence } from 'framer-motion'
+import Link from 'next/link'
+import { voteAction } from '@/app/actions'
+import { Database } from '@/lib/database.types'
+import { toast } from 'sonner'
+import { ArrowUp, Github, ExternalLink, Trophy, Settings, Trash2, X, AlertTriangle, MessageSquare } from 'lucide-react'
+import { cn } from '@/lib/utils'
+
+type Project = Database['public']['Tables']['projects']['Row'] & {
+    vote_count: number
+    has_voted: boolean
+    comment_count?: number
+}
 
 interface ProjectCardProps {
     project: Project
     isLoggedIn: boolean
-    rank?: number
-    showRank?: boolean
+    isOwner?: boolean
+    onDelete?: (id: string) => void
 }
 
-const rankIcons: Record<number, string> = {
-    1: '🥇',
-    2: '🥈',
-    3: '🥉',
-}
+export function ProjectCard({ project, isLoggedIn, isOwner, onDelete }: ProjectCardProps) {
+    const router = useRouter()
+    const [optimisticVote, addOptimisticVote] = useOptimistic(
+        { count: project.vote_count, voted: project.has_voted },
+        (state, _) => ({
+            count: state.voted ? state.count : state.count + 1,
+            voted: true
+        })
+    )
 
-const categoryColors: Record<string, string> = {
-    image_gen: 'bg-pink-500/20 text-pink-400 border-pink-500/30',
-    video_gen: 'bg-purple-500/20 text-purple-400 border-purple-500/30',
-    llm_app: 'bg-blue-500/20 text-blue-400 border-blue-500/30',
-    audio: 'bg-green-500/20 text-green-400 border-green-500/30',
-    other: 'bg-zinc-500/20 text-zinc-400 border-zinc-500/30',
-}
-
-export function ProjectCard({ project, isLoggedIn, rank, showRank }: ProjectCardProps) {
-    const [voteCount, setVoteCount] = useState(project.vote_count)
-    const [hasVoted, setHasVoted] = useState(project.has_voted)
-    const [isVoting, setIsVoting] = useState(false)
-    const { showToast } = useToast()
-
-    const categoryLabel = CATEGORIES.find(c => c.value === project.category)?.label || 'Other'
+    const [imgSrc, setImgSrc] = useState(project.image_url || "")
+    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+    const [isDeleting, setIsDeleting] = useState(false)
 
     const handleVote = async () => {
         if (!isLoggedIn) {
-            showToast('Please sign in to vote', 'error')
+            router.push('/login')
             return
         }
 
-        if (hasVoted) {
-            showToast('You have already voted for this project', 'error')
+        if (optimisticVote.voted) {
+            toast.error('You already voted for this project')
             return
         }
 
-        setVoteCount(prev => prev + 1)
-        setHasVoted(true)
-        setIsVoting(true)
+        startTransition(() => {
+            addOptimisticVote(null)
+        })
 
-        const result = await voteForProject(project.id)
+        const result = await voteAction(project.id)
 
-        if (!result.success) {
-            setVoteCount(prev => prev - 1)
-            setHasVoted(false)
-            showToast(result.error || 'Failed to vote', 'error')
+        if (result.error) {
+            toast.error(result.error)
         } else {
-            showToast('Vote recorded!', 'success')
+            toast.success('Vote recorded!')
         }
+    }
 
-        setIsVoting(false)
+    const handleDelete = async () => {
+        setIsDeleting(true)
+        onDelete?.(project.id)
+        setShowDeleteConfirm(false)
+        setIsDeleting(false)
     }
 
     return (
-        <motion.div
-            layout
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            className="bg-card border border-border rounded-2xl overflow-hidden card-hover relative"
-        >
-            {showRank && rank && rank <= 3 && (
-                <div className="absolute top-3 left-3 z-10 text-2xl">
-                    {rankIcons[rank]}
-                </div>
-            )}
-
-            {showRank && rank && rank > 3 && (
-                <div className="absolute top-3 left-3 z-10 w-8 h-8 rounded-full bg-zinc-800 border border-border flex items-center justify-center text-sm font-bold text-muted">
-                    {rank}
-                </div>
-            )}
-
-            {project.image_url ? (
-                <div className="aspect-video bg-zinc-900 relative overflow-hidden">
-                    <img
-                        src={project.image_url}
-                        alt={project.title}
-                        className="w-full h-full object-cover"
-                    />
-                </div>
-            ) : (
-                <div className="aspect-video bg-gradient-to-br from-purple-500/20 to-pink-500/20 flex items-center justify-center">
-                    <svg className="w-12 h-12 text-white/20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                    </svg>
-                </div>
-            )}
-
-            <div className="p-5">
-                <div className="flex items-start justify-between gap-2 mb-2">
-                    <h3 className="text-lg font-semibold text-foreground truncate flex-1">
-                        {project.title}
-                    </h3>
-                    {project.category && (
-                        <span className={`text-xs px-2 py-1 rounded-full border shrink-0 ${categoryColors[project.category] || categoryColors.other}`}>
-                            {categoryLabel}
-                        </span>
+        <>
+            <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="group bg-zinc-950 border border-zinc-800 rounded-xl overflow-hidden hover:border-zinc-700 transition-all"
+            >
+                <div className="aspect-video relative overflow-hidden bg-zinc-900">
+                    {imgSrc ? (
+                        <img
+                            src={imgSrc}
+                            alt={project.title}
+                            onError={() => setImgSrc("")}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                    ) : (
+                        <div className="w-full h-full flex items-center justify-center text-zinc-700 bg-zinc-900 border-b border-zinc-800">
+                            <Trophy size={48} strokeWidth={1} />
+                        </div>
                     )}
-                </div>
-
-                <p className="text-sm text-muted line-clamp-2 mb-4">
-                    {project.description}
-                </p>
-
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-full bg-gradient-to-br from-purple-500 to-pink-500" />
-                        <span className="text-sm text-muted truncate max-w-[120px]">
-                            Builder
+                    <div className="absolute top-3 right-3">
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-black/50 backdrop-blur-md border border-white/10 text-white">
+                            {project.category}
                         </span>
                     </div>
-
-                    <motion.button
-                        onClick={handleVote}
-                        disabled={isVoting}
-                        whileTap={{ scale: 0.95 }}
-                        className={`upvote-btn flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm border ${hasVoted
-                            ? 'voted border-transparent'
-                            : 'bg-white/5 border-border hover:border-accent'
-                            }`}
-                    >
-                        <motion.svg
-                            animate={{ y: hasVoted ? -2 : 0 }}
-                            className={`w-4 h-4 transition-transform ${hasVoted ? 'text-white' : 'text-accent'}`}
-                            fill={hasVoted ? 'currentColor' : 'none'}
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                        >
-                            <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M5 15l7-7 7 7"
-                            />
-                        </motion.svg>
-                        <span className={hasVoted ? 'text-white' : 'text-foreground'}>{voteCount}</span>
-                    </motion.button>
                 </div>
 
-                <div className="flex gap-2 mt-4 pt-4 border-t border-border">
-                    <a
-                        href={project.github_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-white/5 hover:bg-white/10 rounded-lg text-sm text-muted hover:text-foreground transition-colors"
-                    >
-                        <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-                            <path fillRule="evenodd" clipRule="evenodd" d="M12 2C6.477 2 2 6.477 2 12c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.87 1.52 2.34 1.07 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.92 0-1.11.38-2 1.03-2.71-.1-.25-.45-1.29.1-2.64 0 0 .84-.27 2.75 1.02.79-.22 1.65-.33 2.5-.33.85 0 1.71.11 2.5.33 1.91-1.29 2.75-1.02 2.75-1.02.55 1.35.2 2.39.1 2.64.65.71 1.03 1.6 1.03 2.71 0 3.82-2.34 4.66-4.57 4.91.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0012 2z" />
-                        </svg>
-                        GitHub
-                    </a>
-                    {project.demo_url && (
-                        <a
-                            href={project.demo_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-white/5 hover:bg-white/10 rounded-lg text-sm text-muted hover:text-foreground transition-colors"
+                <div className="p-4">
+                    <div className="flex justify-between items-start mb-2">
+                        <Link href={`/project/${project.id}`} className="font-semibold text-zinc-100 group-hover:text-white transition-colors hover:underline">
+                            {project.title}
+                        </Link>
+                        <button
+                            onClick={handleVote}
+                            className={cn(
+                                "flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-medium transition-all",
+                                optimisticVote.voted
+                                    ? "bg-white text-black"
+                                    : "bg-zinc-900 text-zinc-400 border border-zinc-800 hover:border-zinc-700 hover:text-white"
+                            )}
                         >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                            </svg>
-                            Demo
-                        </a>
+                            <ArrowUp size={14} className={cn(optimisticVote.voted ? "fill-current" : "")} />
+                            {optimisticVote.count}
+                        </button>
+                    </div>
+
+                    <p className="text-sm text-zinc-400 line-clamp-2 mb-2">
+                        {project.description}
+                    </p>
+
+                    {/* Tools badges */}
+                    {project.tools && project.tools.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mb-3">
+                            {project.tools.slice(0, 3).map((tool: string, index: number) => (
+                                <span
+                                    key={index}
+                                    className="px-2 py-0.5 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-[10px] font-medium"
+                                >
+                                    {tool}
+                                </span>
+                            ))}
+                            {project.tools.length > 3 && (
+                                <span className="px-2 py-0.5 text-[10px] text-zinc-500">
+                                    +{project.tools.length - 3}
+                                </span>
+                            )}
+                        </div>
                     )}
+
+                    <div className="flex items-center justify-between pt-3 border-t border-zinc-900">
+                        <div className="flex items-center gap-3">
+                            {/* Comment count */}
+                            <Link
+                                href={`/project/${project.id}#comments`}
+                                className="flex items-center gap-1 text-zinc-500 hover:text-white transition-colors text-sm"
+                            >
+                                <MessageSquare size={14} />
+                                <span className="text-xs">{project.comment_count || 0}</span>
+                            </Link>
+                            {project.github_url && (
+                                <a
+                                    href={project.github_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-zinc-500 hover:text-white transition-colors"
+                                >
+                                    <Github size={18} />
+                                </a>
+                            )}
+                            {project.demo_url && (
+                                <a
+                                    href={project.demo_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-zinc-500 hover:text-white transition-colors"
+                                >
+                                    <ExternalLink size={18} />
+                                </a>
+                            )}
+                        </div>
+
+                        {isOwner && (
+                            <div className="flex items-center gap-2">
+                                <Link
+                                    href={`/edit/${project.id}`}
+                                    className="p-1 px-2 rounded-md bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-700 transition-all text-[10px] font-bold uppercase flex items-center gap-1"
+                                >
+                                    <Settings size={12} />
+                                    Edit
+                                </Link>
+                                <button
+                                    type="button"
+                                    onClick={(e) => {
+                                        e.preventDefault()
+                                        e.stopPropagation()
+                                        setShowDeleteConfirm(true)
+                                    }}
+                                    className="p-1 px-2 rounded-md bg-red-500/5 border border-red-500/10 text-red-500/50 hover:text-red-500 hover:bg-red-500/10 hover:border-red-500/20 transition-all text-[10px] font-bold uppercase flex items-center gap-1"
+                                >
+                                    <Trash2 size={12} />
+                                    Delete
+                                </button>
+                            </div>
+                        )}
+                    </div>
                 </div>
-            </div>
-        </motion.div>
+            </motion.div>
+
+            {/* Delete Confirmation Modal */}
+            <AnimatePresence>
+                {showDeleteConfirm && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+                        <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            onClick={() => setShowDeleteConfirm(false)}
+                            className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+                        />
+
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.95, y: 20 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.95, y: 20 }}
+                            className="relative w-full max-w-sm bg-zinc-950 border border-zinc-900 rounded-2xl p-6 shadow-2xl"
+                        >
+                            <button
+                                onClick={() => setShowDeleteConfirm(false)}
+                                className="absolute top-4 right-4 p-1.5 text-zinc-500 hover:text-white rounded-full hover:bg-zinc-900 transition-all"
+                            >
+                                <X size={18} />
+                            </button>
+
+                            <div className="flex items-center gap-3 mb-4">
+                                <div className="p-2.5 bg-red-500/10 rounded-xl">
+                                    <AlertTriangle size={22} className="text-red-500" />
+                                </div>
+                                <h2 className="text-lg font-bold text-white">Delete Project</h2>
+                            </div>
+
+                            <p className="text-sm text-zinc-400 mb-6">
+                                Are you sure you want to delete <span className="text-white font-medium">"{project.title}"</span>? This action cannot be undone.
+                            </p>
+
+                            <div className="flex gap-3">
+                                <button
+                                    onClick={() => setShowDeleteConfirm(false)}
+                                    className="flex-1 py-2.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 font-medium hover:bg-zinc-800 transition-all text-sm"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    onClick={handleDelete}
+                                    disabled={isDeleting}
+                                    className="flex-1 py-2.5 rounded-lg bg-red-500 text-white font-bold hover:bg-red-600 transition-all text-sm disabled:opacity-50"
+                                >
+                                    {isDeleting ? 'Deleting...' : 'Delete'}
+                                </button>
+                            </div>
+                        </motion.div>
+                    </div>
+                )}
+            </AnimatePresence>
+        </>
     )
 }
